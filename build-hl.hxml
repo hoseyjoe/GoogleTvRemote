@@ -1,0 +1,10 @@
+# Google TV Remote - HashLink + heaps + HaxeUI build
+-cp src
+-lib haxeui-core
+-lib haxeui-heaps
+-lib heaps
+-lib hlsdl
+-main Main
+-D windowSize=380x780
+-D windowTitle=GoogleTvRemote
+-hl bin/GoogleTvRemote.hl

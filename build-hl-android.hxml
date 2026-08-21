@@ -1,0 +1,40 @@
+# Google TV Remote - HashLink + heaps + HaxeUI build
+#
+# Wipe the C output first. Haxe writes bin/c/ without clearing it, and the
+# Android side compiles every .c it is handed, so a file from an earlier build
+# that this one no longer generates is still compiled — against headers that
+# are no longer generated either. That reads as a pile of unrelated C errors
+# (`unknown type name 'uv_handle'`) with nothing wrong in the source. Changing
+# --dce is what most reliably orphans a file, which is exactly when it bites.
+# (cmd syntax — this Android path is Windows-only regardless: heaps-android's
+# Run.hx looks for adb under %LOCALAPPDATA% and shells out to gradlew.bat.)
+--cmd if exist bin\c rmdir /s /q bin\c
+
+--next
+--class-path src
+--library haxeui-core
+--library haxeui-heaps
+--library heaps-android
+--library heaps
+--library hlsdl
+-main Main
+-D resourcesPath=res
+-D hl-no-audio
+-D windowSize=380x780
+-D windowTitle=GoogleTvRemote
+# REQUIRED, not an optimisation. Without it the C output emits a binding for
+# every extern in sdl.Window/sdl.Sdl, including four (sdl_win_set_icon,
+# sdl_win_get_display_scale, sdl_get_error, sdl_get_joysticks) that the hlsdl
+# haxelib declares but heaps-android's prebuilt thirdparty/<abi>/libhlsdl.so
+# does not export — it was built from an older hashlink than the hlsdl checkout
+# in use, and the link fails on those four symbols. Nothing here calls them, so
+# dropping the dead code drops the references. (JoeClash's build.android.hxml
+# carries this for the same reason.) The real repair is to rebuild libhlsdl.so
+# from the current hashlink source with heaps-android's
+# tools/build-hashlink-android.bat; until then this is what links.
+--dce full
+-hl bin/c/GoogleTvRemote.c
+
+
+--next
+--cmd haxelib run heaps-android bin/c arm64-v8a com.joewilliamson "GoogleTvRemote"
