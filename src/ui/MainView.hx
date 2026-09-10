@@ -104,6 +104,7 @@ class MainView extends VBox {
 		pairBtn.onClick = _ -> startPairing();
 		codeSubmitBtn.onClick = _ -> submitCode();
 		connectBtn.onClick = _ -> startConnect();
+		headerLabel.onClick = _ -> connectionBox.hidden = !connectionBox.hidden;
 
 		powerBtn.onClick = _ -> key(KeyCode.POWER);
 		inputBtn.onClick = _ -> key(KeyCode.TV_INPUT);
@@ -133,6 +134,8 @@ class MainView extends VBox {
 		netflixBtn.onClick = _ -> app("https://www.netflix.com/title");
 		primeBtn.onClick = _ -> app("https://app.primevideo.com");
 		disneyBtn.onClick = _ -> app("https://www.disneyplus.com");
+		appleTvBtn.onClick = _ -> app("https://tv.apple.com");
+		hboBtn.onClick = _ -> app("https://play.max.com");
 	}
 
 	// ---- actions -------------------------------------------------------------
@@ -313,23 +316,28 @@ class MainView extends VBox {
 	function handleEvent(e:TvEvent):Void {
 		switch (e) {
 			case PairingCodeNeeded:
+				connectionBox.hidden = false;
 				statusLabel.text = "Enter the code shown on your TV";
 				pairingBox.hidden = false;
 			case Paired:
+				connectionBox.hidden = false;
 				statusLabel.text = "Paired! Now press Connect";
 				pairingBox.hidden = true;
 				rememberCurrentTv();
 			case PairingFailed(reason):
+				connectionBox.hidden = false;
 				statusLabel.text = "Pairing failed: " + reason;
 				pairingBox.hidden = true;
 			case Connected:
 				connecting = false;
+				connectionBox.hidden = true;
 				statusLabel.text = "Connected to " + ipField.text;
 				rememberCurrentTv();
 				flushPending();
 			case Disconnected(reason):
 				remote = null;
 				connecting = false;
+				connectionBox.hidden = false;
 				if (shouldRetryPending()) {
 					pendingRetried = true;
 					pendingSent = false;
