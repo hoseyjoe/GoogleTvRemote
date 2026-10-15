@@ -2,26 +2,6 @@
 <vbox style="padding: 14px; spacing: 8px; background-color: #18202b;" width="100%" height="100%">
     <label id="headerLabel" text="Google TV Remote" width="100%" style="background-color: #2d7ff9; color: #ffffff; padding: 10px; font-size: 22px; font-weight: bold; border-radius: 6px;" />
 
-    <vbox id="connectionBox" width="100%" style="spacing: 8px;">
-        <hbox width="100%" style="spacing: 6px;">
-            <textfield id="ipField" placeholder="TV IP address" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
-            <button id="scanBtn" text="Scan" height="44" style="background-color: #355c7d; color: #ffffff;" />
-            <button id="pairBtn" text="Pair" height="44" style="background-color: #355c7d; color: #ffffff;" />
-            <button id="connectBtn" text="Connect" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
-        </hbox>
-
-        <hbox id="foundBox" width="100%" hidden="true" style="spacing: 6px;">
-            <dropdown id="foundDropdown" width="100%" height="44" />
-        </hbox>
-
-    <label id="statusLabel" text="Scan for your TV (or type its IP), pair once, then connect" width="100%" wordWrap="true" style="color: #ffffff; background-color: #243244; padding: 8px; border-radius: 6px;" />
-
-        <hbox id="pairingBox" width="100%" hidden="true" style="spacing: 6px;">
-            <textfield id="codeField" placeholder="6-char code shown on TV" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
-            <button id="codeSubmitBtn" text="Submit" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
-        </hbox>
-    </vbox>
-
     <hbox width="100%" style="spacing: 8px;">
         <button id="powerBtn" text="" icon="icons/power.png" width="100%" height="44" />
         <button id="inputBtn" text="" icon="icons/input.png" width="100%" height="44" />
@@ -75,4 +55,25 @@
     </hbox>
 
     <label id="volumeLabel" text="" width="100%" style="color: #ffffff;" />
+
+    <!-- Kept last: it collapses on connect, and anything below it would jump up under the user's finger. -->
+    <vbox id="connectionBox" width="100%" style="spacing: 8px;">
+        <hbox width="100%" style="spacing: 6px;">
+            <textfield id="ipField" placeholder="TV IP address" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
+            <button id="scanBtn" text="Scan" height="44" style="background-color: #355c7d; color: #ffffff;" />
+            <button id="pairBtn" text="Pair" height="44" style="background-color: #355c7d; color: #ffffff;" />
+            <button id="connectBtn" text="Connect" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
+        </hbox>
+
+        <hbox id="foundBox" width="100%" hidden="true" style="spacing: 6px;">
+            <dropdown id="foundDropdown" width="100%" height="44" />
+        </hbox>
+
+        <label id="statusLabel" text="Scan for your TV (or type its IP), pair once, then connect" width="100%" wordWrap="true" style="color: #ffffff; background-color: #243244; padding: 8px; border-radius: 6px;" />
+
+        <hbox id="pairingBox" width="100%" hidden="true" style="spacing: 6px;">
+            <textfield id="codeField" placeholder="6-char code shown on TV" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
+            <button id="codeSubmitBtn" text="Submit" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
+        </hbox>
+    </vbox>
 </vbox>
