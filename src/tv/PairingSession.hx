@@ -43,7 +43,7 @@ class PairingSession {
 
 	/** Blocking. Throws a human-readable String on failure. */
 	public function run(onCodeNeeded:Void->Void):Void {
-		certs.ensureClientCert();
+		certs.ensurePairableClientCert();
 		certs.fetchServerCert(host, PORT);
 
 		socket = new sys.ssl.Socket();

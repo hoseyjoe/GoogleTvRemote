@@ -150,14 +150,25 @@ class CertStore {
 
 	// ---- certificate operations --------------------------------------------
 
+	/**
+	 * The common name every install used to share. The TV files paired remotes
+	 * by certificate subject, not by key: a second phone pairing under the same
+	 * name REPLACED the first phone's entry, so only the last one to pair could
+	 * connect. Google's own remote puts a per-device id in the name for the
+	 * same reason. Kept only to recognise old certificates.
+	 */
+	static inline var LEGACY_CN = "HaxeUI-GoogleTV-Remote";
+
 	/** Generate the client key/cert once; reused forever after. */
 	public function ensureClientCert():Void {
 		if (FileSystem.exists(clientCertPath) && FileSystem.exists(clientKeyPath)) return;
+		// "-", not "/": openssl's -subj splits fields on "/".
+		var cn = LEGACY_CN + "-" + newInstallId();
 		// In-process first — it is the only way that works on Android, and it
 		// is one less thing to have installed everywhere else. Falls through to
 		// openssl on an ssl library too old to have the primitives.
 		if (NativeCrypto.available()) {
-			var made = NativeCrypto.makeSelfSigned("HaxeUI-GoogleTV-Remote", 3650);
+			var made = NativeCrypto.makeSelfSigned(cn, 3650);
 			if (made != null) {
 				File.saveContent(clientKeyPath, made.key);
 				File.saveContent(clientCertPath, made.cert);
@@ -171,10 +182,54 @@ class CertStore {
 			"-keyout", clientKeyPath,
 			"-out", clientCertPath,
 			"-days", "3650", "-nodes",
-			"-subj", "/CN=HaxeUI-GoogleTV-Remote"
+			"-subj", "/CN=" + cn
 		]) catch (e:Dynamic) -1;
 		if (code != 0 || !FileSystem.exists(clientCertPath) || !FileSystem.exists(clientKeyPath))
 			throw "OpenSSL failed to generate a client certificate (using: " + exe + ")";
+	}
+
+	/**
+	 * ensureClientCert, for pairing: a certificate still under the shared
+	 * LEGACY_CN is thrown away first and a uniquely named one made instead.
+	 *
+	 * Only here, not on every connect. Pairing is the one moment a new
+	 * identity costs nothing (the user is entering a code anyway), whereas
+	 * swapping it on connect would un-pair a phone that works today.
+	 */
+	public function ensurePairableClientCert():Void {
+		if (FileSystem.exists(clientCertPath) && hasLegacyName(clientCertPath)) {
+			try FileSystem.deleteFile(clientCertPath) catch (_:Dynamic) {}
+			try FileSystem.deleteFile(clientKeyPath) catch (_:Dynamic) {}
+		}
+		ensureClientCert();
+	}
+
+	/**
+	 * Is this certificate named exactly LEGACY_CN? Looks for the name as a
+	 * complete DER string (UTF8String 0x0C or PrintableString 0x13, then its
+	 * length, then the bytes). The length byte is what tells the old name
+	 * apart from a new one, which starts with the same characters.
+	 */
+	static function hasLegacyName(path:String):Bool {
+		var der = try pemToDer(File.getContent(path)) catch (_:Dynamic) return false;
+		var name = Bytes.ofString(LEGACY_CN);
+		var i = 0;
+		while (i + 2 + name.length <= der.length) {
+			var tag = der.get(i);
+			if ((tag == 0x0C || tag == 0x13) && der.get(i + 1) == name.length
+				&& der.sub(i + 2, name.length).compare(name) == 0)
+				return true;
+			i++;
+		}
+		return false;
+	}
+
+	/** 16 hex characters. Names this install to the TV; not a secret. */
+	static function newInstallId():String {
+		var s = new StringBuf();
+		s.add(StringTools.hex(Std.int(Sys.time()) & 0xFFFFFFF, 8)); // install time
+		for (_ in 0...2) s.add(StringTools.hex(Std.random(0x10000), 4));
+		return s.toString().toLowerCase();
 	}
 
 	/**
