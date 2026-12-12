@@ -1,0 +1,37 @@
+# Google TV Remote on haxeui3's android-widgets backend: Android's own widgets,
+# compiled by Haxe's JVM target into an APK (no Gradle, no NDK, no HashLink).
+#
+#   haxe build-android-widgets.hxml                          builds bin/android-widgets/main.apk
+#   haxe build-android-widgets.hxml -D haxeui_android_run    also installs and starts it
+#
+# With more than one device attached, set ANDROID_SERIAL to the phone's.
+# Needs ANDROID_HOME, JAVA_HOME and ~/.android/debug.keystore (see the
+# backend's README). The heaps builds (build-hl*.hxml) are untouched by this.
+#
+# The TV code runs here through tv.TlsSocket / tv.Udp / tv.JvmCrypto, the
+# JVM halves of what HashLink does with sys.ssl and the patched ssl.hdll.
+
+--class-path src
+# module.xml for this build only: embeds res/ as Haxe resources
+--class-path android-widgets
+
+# haxeui3 by path, as the backend's own demos do (there is no haxelib entry
+# for haxeui-android yet). Both checkouts sit side by side under D:\_github.
+--class-path ../haxeui3-core/core/haxeui-core
+--class-path ../haxeui3-core/core/backends/haxeui-android
+../haxeui3-core/core/backends/haxeui-android/extraParams.hxml
+
+--library xml
+--library promises
+--library observable
+
+--main Main
+--jvm bin/android-widgets/main.jar
+
+-D haxeui_precompile_styles
+# Its own id, so it installs beside the heaps build rather than over it.
+-D haxeui_android_id=com.joewilliamson.tvremote.widgets
+-D haxeui_android_label=TV Remote W
+-D haxeui_android_res=icon/android
+# Sockets need INTERNET; discovery reads Wi-Fi state and holds multicast open.
+-D haxeui_android_permissions=INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,CHANGE_WIFI_MULTICAST_STATE

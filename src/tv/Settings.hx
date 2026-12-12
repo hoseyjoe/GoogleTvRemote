@@ -29,10 +29,8 @@ class Settings {
 	static function get_path():String {
 		if (_path != null) return _path;
 		_path = FILE;
-		if (CertStore.isAndroid()) {
-			var home = Sys.getEnv("HOME");
-			if (home != null && home != "") _path = home + "/" + FILE;
-		}
+		var data = Platform.dataDir();
+		if (data != null) _path = data + "/" + FILE;
 		return _path;
 	}
 

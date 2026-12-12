@@ -26,6 +26,8 @@ subset is tiny), matching the community-documented `.proto` files from
 ```
 build-hl.hxml            HashLink build config
 build-hl-android.hxml    Android (HL/C via heaps-android) build config
+build-android-widgets.hxml  Android on native widgets (haxeui3's android-widgets, JVM)
+android-widgets/module.xml  Embeds res/ for that build only
 assets/main-view.xml     HaxeUI 3 layout and styles (compiled in at build time)
 src/Main.hx              App entry point
 src/tv/NativeCrypto.hx   Key/cert generation in-process (no openssl)
@@ -38,6 +40,11 @@ src/tv/Settings.hx       Remembers paired TVs (settings.json)
 src/tv/Discovery.hx      mDNS scan for TVs (_androidtvremote2._tcp.local)
 src/tv/KeyCode.hx        Android keycodes
 src/tv/EventBus.hx       Thread-safe queue: protocol threads -> UI thread
+src/tv/TlsSocket.hx      TLS with our client cert: sys.ssl on HL, javax.net.ssl on the JVM
+src/tv/Udp.hx            UDP for discovery: sys.net.UdpSocket on HL, DatagramSocket on the JVM
+src/tv/JvmCrypto.hx      JVM key/cert generation (Java signs, Der.hx lays out the X.509)
+src/tv/JavaxSsl.hx       Externs for javax.net.ssl, which Haxe won't read from android.jar
+src/tv/Platform.hx       Android differences: app data folder, Wi-Fi multicast lock
 certs/                   Created at runtime — this is your remote's identity!
 ```
 
@@ -195,6 +202,27 @@ a phone.
 
 The ARP-cache sweep still shells out and so never runs on Android; a TV that
 answers neither mDNS nor a probe of a known address has to be typed in once.
+
+### Android on native widgets (android-widgets)
+
+```
+haxe build-android-widgets.hxml -D haxeui_android_run
+```
+
+The same app on haxeui3's android-widgets backend: Android's own buttons and
+labels, Haxe's JVM output made into an APK by the SDK's build-tools — no
+Gradle, no NDK, no HashLink. It installs as **TV Remote W**
+(`com.joewilliamson.tvremote.widgets`), beside the heaps build, with its own
+pairing. Needs `ANDROID_HOME`, `JAVA_HOME` and the haxeui3 checkout beside this
+one (`../haxeui3-core`); set `ANDROID_SERIAL` when more than one device is
+attached.
+
+Haxe has no `sys.ssl` or `UdpSocket` on the JVM, so the protocol code goes
+through `TlsSocket` and `Udp`, whose JVM halves are Java's own; the client
+certificate is made by `JvmCrypto`. The backend's manifest is generated, so
+the build asks for `INTERNET` and the Wi-Fi permissions with
+`-D haxeui_android_permissions`. Icons are PNG: the backend cannot draw SVG yet
+(haxeui3's TODO.md).
 
 ## Usage
 

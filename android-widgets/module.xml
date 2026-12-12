@@ -1,0 +1,10 @@
+<module id="tvremote-widgets">
+    <!-- The android-widgets build only (build-android-widgets.hxml puts this
+         folder on its class path). haxeui-android reads images from Haxe
+         resources, so the icons are embedded: icon="icons/power.png" is
+         res/icons/power.png. The heaps builds load the same files from res/
+         through Heaps itself, and never see this. -->
+    <assets>
+        <asset path="../res" />
+    </assets>
+</module>

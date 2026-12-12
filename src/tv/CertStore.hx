@@ -40,13 +40,10 @@ class CertStore {
 	static function resolveWritableDir(requested:String):String {
 		var candidates:Array<String> = [requested];
 
-		// Was `#if android`, which never compiled in (see isAndroid) — so on a
-		// phone the only candidate was a relative "certs" beside a working
-		// directory that is not writable, and the constructor threw.
-		if (isAndroid()) {
-			var home = Sys.getEnv("HOME");
-			if (home != null && home != "") candidates.push(home + "/certs");
-		}
+		// On a phone the working directory is not writable, so a relative
+		// "certs" cannot be made there: the app's own folder instead.
+		var data = Platform.dataDir();
+		if (data != null) candidates.push(data + "/certs");
 
 		for (c in candidates) {
 			if (ensureDirectory(c)) {
@@ -81,11 +78,9 @@ class CertStore {
 		+ "Android: its ssl library has no key generation, and there is no "
 		+ "OpenSSL command line to fall back to.";
 
-	/** Runtime, not `#if android` — heaps-android deliberately does NOT define
-	    that flag (it collides with haxeui-core's native-widget path), so the
-	    conditional block further up this file never compiled in. */
+	/** See Platform.isAndroid. */
 	public static inline function isAndroid():Bool {
-		return Sys.systemName() == "Android";
+		return Platform.isAndroid();
 	}
 
 	/**
@@ -265,21 +260,15 @@ class CertStore {
 	 * verification off is the protocol, not a shortcut.
 	 */
 	function fetchServerCertNative(host:String, port:Int):Bool {
-		var sock:sys.ssl.Socket = null;
+		var sock:TlsSocket = null;
 		return try {
-			sock = new sys.ssl.Socket();
-			sock.verifyCert = false;
 			// Present the client certificate, exactly as PairingSession does.
 			// The TV asks for one during the handshake, and a handshake that
 			// offers none does not get far enough to have a peer certificate
 			// to read — which is the whole reason we are here.
-			if (FileSystem.exists(clientCertPath) && FileSystem.exists(clientKeyPath))
-				sock.setCertificate(
-					sys.ssl.Certificate.loadFile(clientCertPath),
-					sys.ssl.Key.loadFile(clientKeyPath)
-				);
-			sock.connect(new sys.net.Host(host), port);
-			var der = NativeCrypto.peerCertificateDer(sock);
+			var mine = FileSystem.exists(clientCertPath) && FileSystem.exists(clientKeyPath);
+			sock = TlsSocket.connect(host, port, mine ? this : null);
+			var der = sock.peerCertificateDer();
 			sock.close();
 			sock = null;
 			if (der == null) return false;

@@ -2,10 +2,8 @@ package tv;
 
 import haxe.io.Bytes;
 import haxe.io.BytesBuffer;
-import sys.net.Address;
 import sys.net.Host;
 import sys.net.Socket;
-import sys.net.UdpSocket;
 import sys.thread.Deque;
 import sys.thread.Mutex;
 import sys.thread.Thread;
@@ -44,6 +42,10 @@ class Discovery {
 	 * certs: used for the TLS handshake in probes (client certificate).
 	 */
 	public static function scan(timeoutSec:Float, hintIps:Array<String>, certs:CertStore, onFound:(name:String, ip:String) -> Void):Void {
+		Platform.withMulticast(() -> scanWithin(timeoutSec, hintIps, certs, onFound));
+	}
+
+	static function scanWithin(timeoutSec:Float, hintIps:Array<String>, certs:CertStore, onFound:(name:String, ip:String) -> Void):Void {
 		// probes need the client certificate for a full handshake; without
 		// one (e.g. openssl missing) we simply skip the probe strategy
 		var probeCerts:CertStore = try {
@@ -51,8 +53,7 @@ class Discovery {
 			certs;
 		} catch (_:Dynamic) null;
 
-		var sock = new UdpSocket();
-		sock.bind(new Host("0.0.0.0"), 0);
+		var sock = new Udp();
 		sock.setTimeout(0.5);
 
 		var seen = new Map<String, Bool>();
@@ -76,18 +77,17 @@ class Discovery {
 			tlsProbe(hintIps.copy(), probeCerts, report, deadline);
 		// Android apps cannot read the ARP table, so probe the candidate subnet
 		// directly. Short LAN timeouts and a wider pool keep this inside the scan.
-		if (CertStore.isAndroid())
+		if (Platform.isAndroid())
 			subnetTlsProbe(subnetHosts(subnets), probeCerts, report, deadline);
 
 		var buf = Bytes.alloc(4096);
 		var midway = false;
 
 		while (Sys.time() < deadline) {
-			var from = new Address();
-			var len = try sock.readFrom(buf, 0, buf.length, from) catch (e:Dynamic) 0;
-			if (len > 0) {
-				var name = parseResponse(buf.sub(0, len));
-				if (name != null) report(name, ipToString(from.host));
+			var got = sock.receive(buf);
+			if (got.len > 0) {
+				var name = parseResponse(buf.sub(0, got.len));
+				if (name != null) report(name, got.ip);
 			} else if (!midway && Sys.time() > deadline - timeoutSec / 2) {
 				midway = true;
 				// second round of queries, plus TLS probes of everything the
@@ -102,20 +102,11 @@ class Discovery {
 	// ---- strategy 1+2: mDNS ---------------------------------------------------
 
 	/** Multicast query plus a unicast sweep of each subnet prefix. */
-	static function sendQueries(sock:UdpSocket, query:Bytes, prefixes:Array<String>):Void {
-		var dest = new Address();
-		dest.host = new Host("224.0.0.251").ip;
-		dest.port = 5353;
-		try sock.sendTo(query, 0, query.length, dest) catch (_:Dynamic) {}
-
-		for (prefix in prefixes) {
-			for (i in 1...255) {
-				var a = new Address();
-				a.host = new Host(prefix + i).ip;
-				a.port = 5353;
-				try sock.sendTo(query, 0, query.length, a) catch (_:Dynamic) {}
-			}
-		}
+	static function sendQueries(sock:Udp, query:Bytes, prefixes:Array<String>):Void {
+		sock.sendTo(query, "224.0.0.251", 5353);
+		for (prefix in prefixes)
+			for (i in 1...255)
+				sock.sendTo(query, prefix + i, 5353);
 	}
 
 	/** /24 prefixes ("a.b.c.") of all local addresses plus any hint IPs. */
@@ -210,18 +201,8 @@ class Discovery {
 	/** Our own address on the route to `dest`, or null if there is no route
 	    there or it does not leave from a private network. */
 	static function routeLookup(dest:String):Null<String> {
-		var s:UdpSocket = null;
-		return try {
-			s = new UdpSocket();
-			s.connect(new Host(dest), 5353);
-			var ip = s.host().host.toString();
-			s.close();
-			s = null;
-			(ip != null && isPrivate(ip)) ? ip : null;
-		} catch (_:Dynamic) {
-			if (s != null) try s.close() catch (_:Dynamic) {}
-			null;
-		}
+		var ip = Udp.localAddressToward(dest);
+		return (ip != null && isPrivate(ip)) ? ip : null;
 	}
 
 	// ---- strategy 3: TCP probing ----------------------------------------------
@@ -257,6 +238,38 @@ class Discovery {
 	    HashLink from completing a GC pause. */
 	static function subnetTlsProbe(ips:Array<String>, certs:CertStore,
 		report:(name:String, ip:String) -> Void, deadline:Float):Void {
+		#if jvm
+		// No select() or non-blocking sockets in Haxe's JVM library — and no
+		// need: JVM threads parked in connect() hold nothing up, so a pool of
+		// them doing short blocking connects is the plain way.
+		var work = new Deque<String>();
+		for (ip in ips) work.add(ip);
+		var open = new Deque<String>();
+		var done = new Deque<Bool>();
+		var workers = 32;
+		for (_ in 0...workers) {
+			Thread.create(() -> {
+				while (Sys.time() < deadline) {
+					var ip = work.pop(false);
+					if (ip == null) break;
+					var s = new java.net.Socket();
+					try {
+						s.connect(new java.net.InetSocketAddress(ip, REMOTE_PORT), 300);
+						open.add(ip);
+					} catch (_:Dynamic) {}
+					try s.close() catch (_:Dynamic) {}
+				}
+				done.add(true);
+			});
+		}
+		for (_ in 0...workers) done.pop(true);
+		var openIps:Array<String> = [];
+		while (true) {
+			var ip = open.pop(false);
+			if (ip == null) break;
+			openIps.push(ip);
+		}
+		#else
 		var pending:Array<Socket> = [];
 		var pendingIps:Array<String> = [];
 		for (ip in ips) {
@@ -287,6 +300,7 @@ class Discovery {
 			}
 		}
 		for (socket in pending) try socket.close() catch (_:Dynamic) {}
+		#end
 
 		for (ip in openIps)
 			if (Sys.time() < deadline + 2
@@ -297,27 +311,22 @@ class Discovery {
 	/** HashLink's SSL default-certificate initialization is not thread-safe. */
 	static function tlsConnect(ip:String, certs:CertStore, timeoutSec:Float):Bool {
 		tlsMutex.acquire();
-		var socket:Socket = null;
 		var connected = try {
 			if (certs != null) {
-				var ssl = new sys.ssl.Socket();
-				ssl.verifyCert = false;
-				ssl.setCertificate(
-					sys.ssl.Certificate.loadFile(certs.clientCertPath),
-					sys.ssl.Key.loadFile(certs.clientKeyPath)
-				);
-				socket = ssl;
+				TlsSocket.connect(ip, REMOTE_PORT, certs, timeoutSec).close();
 			} else {
-				socket = new Socket();
+				var socket = new Socket();
 				socket.setTimeout(timeoutSec);
+				try socket.connect(new Host(ip), REMOTE_PORT) catch (e:Dynamic) {
+					try socket.close() catch (_:Dynamic) {}
+					throw e;
+				}
+				try socket.close() catch (_:Dynamic) {}
 			}
-			socket.connect(new Host(ip), REMOTE_PORT);
-			if (certs != null) socket.setTimeout(timeoutSec);
 			true;
 		} catch (_:Dynamic) {
 			false;
 		}
-		if (socket != null) try socket.close() catch (_:Dynamic) {}
 		tlsMutex.release();
 		return connected;
 	}
@@ -340,7 +349,7 @@ class Discovery {
 	static function runCommand(cmd:String, args:Array<String>):String {
 		// Never on Android: spawning a process there wedges the runtime and
 		// freezes the whole app. CertStore.openssl has the full account.
-		if (CertStore.isAndroid()) return "";
+		if (Platform.isAndroid()) return "";
 		return try {
 			var p = new sys.io.Process(cmd, args);
 			var out = p.stdout.readAll().toString();
@@ -371,10 +380,6 @@ class Discovery {
 		if (a == 192 && b == 168) return true;
 		if (a == 172 && b >= 16 && b <= 31) return true;
 		return false;
-	}
-
-	static function ipToString(ip:Int):String {
-		return (ip & 0xFF) + "." + ((ip >> 8) & 0xFF) + "." + ((ip >> 16) & 0xFF) + "." + ((ip >>> 24) & 0xFF);
 	}
 
 	/** One-question mDNS query: PTR for SERVICE, class IN with the QU bit. */

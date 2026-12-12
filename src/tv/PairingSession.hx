@@ -3,7 +3,6 @@ package tv;
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
 import haxe.io.BytesBuffer;
-import sys.net.Host;
 import sys.thread.Lock;
 import tv.Protobuf;
 
@@ -26,7 +25,7 @@ class PairingSession {
 
 	var host:String;
 	var certs:CertStore;
-	var socket:sys.ssl.Socket;
+	var socket:TlsSocket;
 	var codeLock:Lock = new Lock();
 	var code:String;
 
@@ -46,13 +45,7 @@ class PairingSession {
 		certs.ensurePairableClientCert();
 		certs.fetchServerCert(host, PORT);
 
-		socket = new sys.ssl.Socket();
-		socket.verifyCert = false; // the TV uses a self-signed certificate
-		socket.setCertificate(
-			sys.ssl.Certificate.loadFile(certs.clientCertPath),
-			sys.ssl.Key.loadFile(certs.clientKeyPath)
-		);
-		socket.connect(new Host(host), PORT);
+		socket = TlsSocket.connect(host, PORT, certs);
 
 		try {
 			sendPairingRequest();

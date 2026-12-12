@@ -1,7 +1,6 @@
 package tv;
 
 import haxe.io.Bytes;
-import sys.net.Host;
 import sys.thread.Deque;
 import tv.EventBus.TvEvent;
 import tv.KeyCode.KeyDirection;
@@ -55,7 +54,7 @@ class RemoteSession {
 
 	var host:String;
 	var certs:CertStore;
-	var socket:sys.ssl.Socket;
+	var socket:TlsSocket;
 	var outbox:Deque<Bytes> = new Deque<Bytes>();
 	var running = false;
 
@@ -68,13 +67,7 @@ class RemoteSession {
 	public function connect():Void {
 		certs.ensureClientCert();
 
-		socket = new sys.ssl.Socket();
-		socket.verifyCert = false;
-		socket.setCertificate(
-			sys.ssl.Certificate.loadFile(certs.clientCertPath),
-			sys.ssl.Key.loadFile(certs.clientKeyPath)
-		);
-		socket.connect(new Host(host), PORT);
+		socket = TlsSocket.connect(host, PORT, certs);
 		socket.setTimeout(READ_TIMEOUT);
 		running = true;
 

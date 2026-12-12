@@ -29,8 +29,10 @@ import haxe.io.Bytes;
  * false and CertStore falls back to openssl. That is what keeps the desktop
  * build working against a stock ssl.hdll while the phone uses the new path.
  */
+#if hl
 private typedef CertPtr = hl.Abstract<"hl_ssl_cert">;
 private typedef KeyPtr = hl.Abstract<"hl_ssl_pkey">;
+#end
 
 class NativeCrypto {
 	#if hl
@@ -73,6 +75,9 @@ class NativeCrypto {
 	 * Cheap on purpose. Generating a key to find out would cost seconds.
 	 */
 	public static function available():Bool {
+		#if jvm
+		return true; // Java's own crypto, always there (JvmCrypto)
+		#end
 		if (checked) return supported;
 		checked = true;
 		#if hl
@@ -105,11 +110,14 @@ class NativeCrypto {
 			{key: @:privateAccess String.fromUTF8(keyPem),
 			 cert: @:privateAccess String.fromUTF8(certPem)};
 		} catch (_:Dynamic) null;
+		#elseif jvm
+		return try JvmCrypto.makeSelfSigned(commonName, days) catch (_:Dynamic) null;
 		#else
 		return null;
 		#end
 	}
 
+	#if hl
 	/** A connected TLS socket's peer certificate, as the DER bytes it arrived
 	    as. Null if this build cannot read them back. */
 	public static function peerCertificateDer(socket:sys.ssl.Socket):Null<Bytes> {
@@ -126,4 +134,5 @@ class NativeCrypto {
 		return null;
 		#end
 	}
+	#end
 }
