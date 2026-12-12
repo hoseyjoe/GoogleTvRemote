@@ -45,4 +45,7 @@
 
 
 --next
---cmd haxelib run heaps-android bin/c arm64-v8a com.joewilliamson "GoogleTvRemote"
+# res=icon/android is the launcher icon: an Android res/ overlay written by
+# tools/gen_icon.py, merged over the shell's, whose manifest then gets
+# android:icon because the overlay carries a mipmap-*/ic_launcher.
+--cmd haxelib run heaps-android bin/c arm64-v8a com.joewilliamson "GoogleTvRemote" res=icon/android
