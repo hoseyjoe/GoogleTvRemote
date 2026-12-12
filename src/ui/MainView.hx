@@ -154,6 +154,7 @@ class MainView extends Box {
 		disneyBtn.on(UIEvent.Trigger, _ -> app("https://www.disneyplus.com"));
 		appleTvBtn.on(UIEvent.Trigger, _ -> app("https://tv.apple.com"));
 		hboBtn.on(UIEvent.Trigger, _ -> app("https://play.max.com"));
+		tvBtn.on(UIEvent.Trigger, _ -> key(KeyCode.TV));
 	}
 
 	// ---- actions -------------------------------------------------------------

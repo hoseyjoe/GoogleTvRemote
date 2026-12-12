@@ -131,6 +131,7 @@
             <hbox width="fill" styleName="remote-row">
                 <button id="appleTvBtn" icon="icons/appletv.png" styleName="key" width="fill" height="40" />
                 <button id="hboBtn" icon="icons/hbo.png" styleName="key" width="fill" height="40" />
+                <button id="tvBtn" icon="icons/tv.png" styleName="key" width="fill" height="40" />
             </hbox>
 
             <label id="volumeLabel" text="" width="fill" styleName="volume" />

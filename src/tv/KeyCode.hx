@@ -23,6 +23,8 @@ class KeyCode {
 	public static inline var INFO = 165;
 	public static inline var CHANNEL_UP = 166;
 	public static inline var CHANNEL_DOWN = 167;
+	/** The remote's "TV" key: switches to live TV. */
+	public static inline var TV = 170;
 	public static inline var GUIDE = 172;
 	public static inline var CAPTIONS = 175;
 	public static inline var SETTINGS = 176;
