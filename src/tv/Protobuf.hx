@@ -126,19 +126,27 @@ class ProtoReader {
  * prefixed with its length as a varint.
  */
 class ProtoIO {
+	/**
+	 * One write per frame, length and payload together. Over TLS every write
+	 * is a record of its own: writing the varint a byte at a time sent each
+	 * byte in its own encrypted record, which the TV put up with but nothing
+	 * else needs to.
+	 */
 	public static function writeFramed(out:Output, payload:Bytes):Void {
+		var frame = new BytesBuffer();
 		var n = payload.length;
 		while (true) {
 			var b = n & 0x7F;
 			n >>>= 7;
 			if (n != 0) {
-				out.writeByte(b | 0x80);
+				frame.addByte(b | 0x80);
 			} else {
-				out.writeByte(b);
+				frame.addByte(b);
 				break;
 			}
 		}
-		out.write(payload);
+		frame.add(payload);
+		out.write(frame.getBytes());
 		out.flush();
 	}
 
