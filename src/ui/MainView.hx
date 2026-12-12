@@ -1,8 +1,9 @@
 package ui;
 
-import haxe.ui.Toolkit;
-import haxe.ui.containers.VBox;
-import haxe.ui.util.Timer;
+import haxe.ui.containers.Box;
+import haxe.ui.core.Backend;
+import haxe.ui.events.PointerEvent;
+import haxe.ui.events.UIEvent;
 import sys.thread.Thread;
 import tv.CertStore;
 import tv.Discovery;
@@ -18,8 +19,12 @@ private enum PendingAction {
 	AppLink(link:String);
 }
 
-@:build(haxe.ui.ComponentBuilder.build("assets/main-view.xml"))
-class MainView extends VBox {
+/** A row of the found-TVs dropdown: `text` is what the list shows. */
+private typedef FoundTv = {text:String, ip:String};
+
+// The path is from this file's own folder.
+@:xml("../../assets/main-view.xml")
+class MainView extends Box {
 	/** How long a held press stays worth replaying once the link is back. */
 	static inline var PENDING_TTL = 10.0;
 
@@ -37,11 +42,14 @@ class MainView extends VBox {
 	var certs:CertStore;
 	var pairing:PairingSession;
 	var remote:RemoteSession;
-	var eventTimer:Timer;
+	/** Stops the poll of the protocol threads' events. */
+	var stopPolling:Void->Void;
 	var scanning:Bool = false;
 	var lastTargetIp:String = null;
 	var knownIps:Map<String, Bool> = new Map();
 	var names:Map<String, String> = new Map();
+	/** What the found-TVs dropdown lists. It is handed the array again on every change. */
+	var foundTvs:Array<FoundTv> = [];
 
 	var pending:PendingAction = null;
 	var pendingAt:Float = 0;
@@ -62,13 +70,11 @@ class MainView extends VBox {
 			certs = null;
 			certInitError = "Certificate storage unavailable: " + Std.string(e);
 		}
-		eventTimer = new Timer(50, pollEvents);
+		// Once a tick of the toolkit's event loop, which is once a frame: the
+		// queue is empty nearly every time, and a press's answer is never
+		// more than a frame late.
+		stopPolling = Backend.instance.eventLoop.onTickInterval(1, pollEvents);
 		wire();
-		// HaxeUI focuses the first field as soon as the screen is up. Left
-		// alone that is an invisible focus with a caret in it, and the first
-		// tap on the field only takes it away again — which reads exactly like
-		// the field not responding. Start with nothing focused instead.
-		Toolkit.callLater(() -> if (ipField.focus) ipField.focus = false);
 		if (certInitError != null) {
 			statusLabel.text = certInitError;
 		}
@@ -78,6 +84,7 @@ class MainView extends VBox {
 		for (tv in st.tvs) addTv(tv.name, tv.ip);
 		if (st.lastIp != null && st.lastIp != "") {
 			ipField.text = st.lastIp;
+			showCurrentTv();
 			startConnect(); // auto-connect to the last used TV
 		}
 	}
@@ -87,55 +94,66 @@ class MainView extends VBox {
 		if (name != null && name != "") names.set(ip, name);
 		if (knownIps.exists(ip)) return;
 		knownIps.set(ip, true);
-		foundDropdown.dataSource.add({text: name + "  (" + ip + ")", ip: ip});
+		foundTvs.push({text: name + "  (" + ip + ")", ip: ip});
+		foundDropdown.items = foundTvs.copy();
 		foundBox.hidden = false;
+		showCurrentTv();
+	}
+
+	/** Show the TV the IP field names as the dropdown's pick, when it is one of the list's. */
+	function showCurrentTv():Void {
+		var ip = ipField.text == null ? "" : StringTools.trim(ipField.text);
+		for (i in 0...foundTvs.length) {
+			if (foundTvs[i].ip == ip) {
+				if (foundDropdown.selectedIndex != i) foundDropdown.selectedIndex = i;
+				return;
+			}
+		}
 	}
 
 	function wire():Void {
-		// Android shows no keyboard unless SDL is told to ask for one.
-		SoftKeyboard.attach(ipField);
-		SoftKeyboard.attach(codeField);
+		// A button's press is its Trigger, whether a finger, the mouse or the
+		// keyboard made it. A label is not a button: it is tapped.
+		scanBtn.on(UIEvent.Trigger, _ -> startScan());
+		foundDropdown.on(UIEvent.Changed, _ -> {
+			var item:FoundTv = foundDropdown.selectedItem;
+			if (item != null && item.ip != null && item.ip != ipField.text) ipField.text = item.ip;
+		});
+		pairBtn.on(UIEvent.Trigger, _ -> startPairing());
+		codeSubmitBtn.on(UIEvent.Trigger, _ -> submitCode());
+		connectBtn.on(UIEvent.Trigger, _ -> startConnect());
+		headerLabel.on(PointerEvent.Tap, _ -> connectionBox.hidden = !connectionBox.hidden);
 
-		scanBtn.onClick = _ -> startScan();
-		foundDropdown.onChange = _ -> {
-			var item:Dynamic = foundDropdown.selectedItem;
-			if (item != null && item.ip != null) ipField.text = item.ip;
-		};
-		pairBtn.onClick = _ -> startPairing();
-		codeSubmitBtn.onClick = _ -> submitCode();
-		connectBtn.onClick = _ -> startConnect();
-		headerLabel.onClick = _ -> connectionBox.hidden = !connectionBox.hidden;
+		powerBtn.on(UIEvent.Trigger, _ -> key(KeyCode.POWER));
+		inputBtn.on(UIEvent.Trigger, _ -> key(KeyCode.TV_INPUT));
+		assistBtn.on(UIEvent.Trigger, _ -> key(KeyCode.ASSIST));
+		settingsBtn.on(UIEvent.Trigger, _ -> key(KeyCode.SETTINGS));
 
-		powerBtn.onClick = _ -> key(KeyCode.POWER);
-		inputBtn.onClick = _ -> key(KeyCode.TV_INPUT);
-		assistBtn.onClick = _ -> key(KeyCode.ASSIST);
-		settingsBtn.onClick = _ -> key(KeyCode.SETTINGS);
+		upBtn.on(UIEvent.Trigger, _ -> key(KeyCode.DPAD_UP));
+		downBtn.on(UIEvent.Trigger, _ -> key(KeyCode.DPAD_DOWN));
+		leftBtn.on(UIEvent.Trigger, _ -> key(KeyCode.DPAD_LEFT));
+		rightBtn.on(UIEvent.Trigger, _ -> key(KeyCode.DPAD_RIGHT));
+		okBtn.on(UIEvent.Trigger, _ -> key(KeyCode.DPAD_CENTER));
 
-		upBtn.onClick = _ -> key(KeyCode.DPAD_UP);
-		downBtn.onClick = _ -> key(KeyCode.DPAD_DOWN);
-		leftBtn.onClick = _ -> key(KeyCode.DPAD_LEFT);
-		rightBtn.onClick = _ -> key(KeyCode.DPAD_RIGHT);
-		okBtn.onClick = _ -> key(KeyCode.DPAD_CENTER);
+		backBtn.on(UIEvent.Trigger, _ -> key(KeyCode.BACK));
+		homeBtn.on(UIEvent.Trigger, _ -> key(KeyCode.HOME));
+		muteBtn.on(UIEvent.Trigger, _ -> key(KeyCode.VOLUME_MUTE));
 
-		backBtn.onClick = _ -> key(KeyCode.BACK);
-		homeBtn.onClick = _ -> key(KeyCode.HOME);
-		muteBtn.onClick = _ -> key(KeyCode.VOLUME_MUTE);
+		volDownBtn.on(UIEvent.Trigger, _ -> key(KeyCode.VOLUME_DOWN));
+		volUpBtn.on(UIEvent.Trigger, _ -> key(KeyCode.VOLUME_UP));
+		chDownBtn.on(UIEvent.Trigger, _ -> key(KeyCode.CHANNEL_DOWN));
+		chUpBtn.on(UIEvent.Trigger, _ -> key(KeyCode.CHANNEL_UP));
 
-		volDownBtn.onClick = _ -> key(KeyCode.VOLUME_DOWN);
-		volUpBtn.onClick = _ -> key(KeyCode.VOLUME_UP);
-		chDownBtn.onClick = _ -> key(KeyCode.CHANNEL_DOWN);
-		chUpBtn.onClick = _ -> key(KeyCode.CHANNEL_UP);
+		rewBtn.on(UIEvent.Trigger, _ -> key(KeyCode.MEDIA_REWIND));
+		playBtn.on(UIEvent.Trigger, _ -> key(KeyCode.MEDIA_PLAY_PAUSE));
+		ffBtn.on(UIEvent.Trigger, _ -> key(KeyCode.MEDIA_FAST_FORWARD));
 
-		rewBtn.onClick = _ -> key(KeyCode.MEDIA_REWIND);
-		playBtn.onClick = _ -> key(KeyCode.MEDIA_PLAY_PAUSE);
-		ffBtn.onClick = _ -> key(KeyCode.MEDIA_FAST_FORWARD);
-
-		youtubeBtn.onClick = _ -> app("https://www.youtube.com/tv");
-		netflixBtn.onClick = _ -> app("https://www.netflix.com/title");
-		primeBtn.onClick = _ -> app("https://app.primevideo.com");
-		disneyBtn.onClick = _ -> app("https://www.disneyplus.com");
-		appleTvBtn.onClick = _ -> app("https://tv.apple.com");
-		hboBtn.onClick = _ -> app("https://play.max.com");
+		youtubeBtn.on(UIEvent.Trigger, _ -> app("https://www.youtube.com/tv"));
+		netflixBtn.on(UIEvent.Trigger, _ -> app("https://www.netflix.com/title"));
+		primeBtn.on(UIEvent.Trigger, _ -> app("https://app.primevideo.com"));
+		disneyBtn.on(UIEvent.Trigger, _ -> app("https://www.disneyplus.com"));
+		appleTvBtn.on(UIEvent.Trigger, _ -> app("https://tv.apple.com"));
+		hboBtn.on(UIEvent.Trigger, _ -> app("https://play.max.com"));
 	}
 
 	// ---- actions -------------------------------------------------------------
@@ -352,12 +370,14 @@ class MainView extends VBox {
 				volumeLabel.text = muted ? "Volume: muted" : "Volume: " + level + " / " + max;
 			case TvFound(name, ip):
 				addTv(name, ip);
-				if (ipField.text == null || StringTools.trim(ipField.text) == "")
+				if (ipField.text == null || StringTools.trim(ipField.text) == "") {
 					ipField.text = ip;
+					showCurrentTv();
+				}
 				statusLabel.text = "Found: " + name + " (" + ip + ")";
 			case ScanFinished:
 				scanning = false;
-				statusLabel.text = foundDropdown.dataSource.size == 0
+				statusLabel.text = foundTvs.length == 0
 					? "No TVs found - make sure the TV is on, or type the IP manually"
 					: "Scan done - pick a TV, then Pair (first time) or Connect";
 			case Log(message):

@@ -1,79 +1,161 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vbox style="padding: 14px; spacing: 8px; background-color: #18202b;" width="100%" height="100%">
-    <label id="headerLabel" text="Google TV Remote" width="100%" style="background-color: #2d7ff9; color: #ffffff; padding: 10px; font-size: 22px; font-weight: bold; border-radius: 6px;" />
+<!-- haxeui3 markup. "fill" is the room the siblings leave (what haxeui-core's
+     "100%" meant inside a row); "100%" is the parent's own size.
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="powerBtn" text="" icon="icons/power.png" width="100%" height="44" />
-        <button id="inputBtn" text="" icon="icons/input.png" width="100%" height="44" />
-        <button id="assistBtn" text="" icon="icons/mic.png" width="100%" height="44" />
-        <button id="settingsBtn" text="" icon="icons/settings.png" width="100%" height="44" />
-    </hbox>
+     The layout is written in units, and a phone is 360 of them wide: haxeui3's
+     Heaps backend zooms the scene by the display's short edge over 360. The
+     desktop window opens at 360x780, so it shows the phone's layout.
 
-    <grid columns="3" horizontalAlign="center" style="spacing: 6px;">
-        <box width="74" height="58" />
-        <button id="upBtn" text="" icon="icons/up.png" width="74" height="58" />
-        <box width="74" height="58" />
+     Everything sits in a scroll view. With the connection panel collapsed the
+     remote is about 610 units tall and fits every phone; with the panel, the
+     found-TVs list and the pairing row all open it is about 810, which a short
+     phone scrolls rather than losing off the bottom. A scroll view whose
+     content fits does not drag, so a press on a button is never taken for one. -->
+<box width="100%" height="100%" styleName="remote">
+    <style>
+        .remote, .remote-scroll {
+            background-color: #18202b;
+        }
+        .remote-scroll {
+            border: none;
+            padding: 0px;
+        }
+        .remote-page {
+            padding: 14px;
+            spacing: 8px;
+        }
+        .remote-row {
+            spacing: 8px;
+        }
+        .remote-title {
+            background-color: #2d7ff9;
+            color: #ffffff;
+            padding: 10px;
+            font-size: 22px;
+            font-weight: bold;
+            border-radius: 6px;
+        }
+        /* The icons are 128 pixel images, so that they are still sharp when a
+           phone draws a unit as three pixels: a key shows one at this size. */
+        .key .image {
+            width: 30px;
+            height: 30px;
+        }
+        .dpad {
+            horizontal-align: center;
+            horizontal-spacing: 6px;
+            vertical-spacing: 6px;
+        }
+        .volume, .status {
+            color: #ffffff;
+        }
+        .connection, .connection-row {
+            spacing: 6px;
+        }
+        .connection {
+            spacing: 8px;
+        }
+        /* The theme's text field is never narrower than 150; in these rows it
+           takes what the buttons leave, which on a phone is less. */
+        .entry {
+            background-color: #ffffff;
+            color: #000000;
+            min-width: 0px;
+        }
+        .action {
+            background-color: #355c7d;
+            color: #ffffff;
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+        .action.primary {
+            background-color: #2d7ff9;
+        }
+        .status {
+            background-color: #243244;
+            padding: 8px;
+            border-radius: 6px;
+        }
+    </style>
+    <scrollview id="scroller" width="100%" height="100%" styleName="remote-scroll">
+        <content width="fill" layout="vertical" styleName="remote-page">
+            <label id="headerLabel" text="Google TV Remote" width="fill" styleName="remote-title" />
 
-        <button id="leftBtn" text="" icon="icons/left.png" width="74" height="58" />
-        <button id="okBtn" text="" icon="icons/ok.png" width="74" height="58" />
-        <button id="rightBtn" text="" icon="icons/right.png" width="74" height="58" />
+            <hbox width="fill" styleName="remote-row">
+                <button id="powerBtn" icon="icons/power.png" styleName="key" width="fill" height="44" />
+                <button id="inputBtn" icon="icons/input.png" styleName="key" width="fill" height="44" />
+                <button id="assistBtn" icon="icons/mic.png" styleName="key" width="fill" height="44" />
+                <button id="settingsBtn" icon="icons/settings.png" styleName="key" width="fill" height="44" />
+            </hbox>
 
-        <box width="74" height="58" />
-        <button id="downBtn" text="" icon="icons/down.png" width="74" height="58" />
-        <box width="74" height="58" />
-    </grid>
+            <grid columns="3" styleName="dpad">
+                <box width="74" height="58" />
+                <button id="upBtn" icon="icons/up.png" styleName="key" width="74" height="58" />
+                <box width="74" height="58" />
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="backBtn" text="" icon="icons/back.png" width="100%" height="44" />
-        <button id="homeBtn" text="" icon="icons/home.png" width="100%" height="44" />
-        <button id="muteBtn" text="" icon="icons/mute.png" width="100%" height="44" />
-    </hbox>
+                <button id="leftBtn" icon="icons/left.png" styleName="key" width="74" height="58" />
+                <button id="okBtn" icon="icons/ok.png" styleName="key" width="74" height="58" />
+                <button id="rightBtn" icon="icons/right.png" styleName="key" width="74" height="58" />
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="volDownBtn" text="" icon="icons/volume-down.png" width="100%" height="44" />
-        <button id="volUpBtn" text="" icon="icons/volume-up.png" width="100%" height="44" />
-        <button id="chDownBtn" text="" icon="icons/channel-down.png" width="100%" height="44" />
-        <button id="chUpBtn" text="" icon="icons/channel-up.png" width="100%" height="44" />
-    </hbox>
+                <box width="74" height="58" />
+                <button id="downBtn" icon="icons/down.png" styleName="key" width="74" height="58" />
+                <box width="74" height="58" />
+            </grid>
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="rewBtn" text="" icon="icons/rewind.png" width="100%" height="40" />
-        <button id="playBtn" text="" icon="icons/play.png" width="100%" height="40" />
-        <button id="ffBtn" text="" icon="icons/fast-forward.png" width="100%" height="40" />
-    </hbox>
+            <hbox width="fill" styleName="remote-row">
+                <button id="backBtn" icon="icons/back.png" styleName="key" width="fill" height="44" />
+                <button id="homeBtn" icon="icons/home.png" styleName="key" width="fill" height="44" />
+                <button id="muteBtn" icon="icons/mute.png" styleName="key" width="fill" height="44" />
+            </hbox>
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="youtubeBtn" text="" icon="icons/youtube.png" width="100%" height="40" />
-        <button id="netflixBtn" text="" icon="icons/netflix.png" width="100%" height="40" />
-        <button id="primeBtn" text="Prime" width="100%" height="40" />
-        <button id="disneyBtn" text="Disney+" width="100%" height="40" />
-    </hbox>
+            <hbox width="fill" styleName="remote-row">
+                <button id="volDownBtn" icon="icons/volume-down.png" styleName="key" width="fill" height="44" />
+                <button id="volUpBtn" icon="icons/volume-up.png" styleName="key" width="fill" height="44" />
+                <button id="chDownBtn" icon="icons/channel-down.png" styleName="key" width="fill" height="44" />
+                <button id="chUpBtn" icon="icons/channel-up.png" styleName="key" width="fill" height="44" />
+            </hbox>
 
-    <hbox width="100%" style="spacing: 8px;">
-        <button id="appleTvBtn" text="" icon="icons/appletv.png" width="100%" height="40" />
-        <button id="hboBtn" text="" icon="icons/hbo.png" width="100%" height="40" />
-    </hbox>
+            <hbox width="fill" styleName="remote-row">
+                <button id="rewBtn" icon="icons/rewind.png" styleName="key" width="fill" height="40" />
+                <button id="playBtn" icon="icons/play.png" styleName="key" width="fill" height="40" />
+                <button id="ffBtn" icon="icons/fast-forward.png" styleName="key" width="fill" height="40" />
+            </hbox>
 
-    <label id="volumeLabel" text="" width="100%" style="color: #ffffff;" />
+            <hbox width="fill" styleName="remote-row">
+                <button id="youtubeBtn" icon="icons/youtube.png" styleName="key" width="fill" height="40" />
+                <button id="netflixBtn" icon="icons/netflix.png" styleName="key" width="fill" height="40" />
+                <button id="primeBtn" text="Prime" width="fill" height="40" />
+                <button id="disneyBtn" text="Disney+" width="fill" height="40" />
+            </hbox>
 
-    <!-- Kept last: it collapses on connect, and anything below it would jump up under the user's finger. -->
-    <vbox id="connectionBox" width="100%" style="spacing: 8px;">
-        <hbox width="100%" style="spacing: 6px;">
-            <textfield id="ipField" placeholder="TV IP address" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
-            <button id="scanBtn" text="Scan" height="44" style="background-color: #355c7d; color: #ffffff;" />
-            <button id="pairBtn" text="Pair" height="44" style="background-color: #355c7d; color: #ffffff;" />
-            <button id="connectBtn" text="Connect" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
-        </hbox>
+            <hbox width="fill" styleName="remote-row">
+                <button id="appleTvBtn" icon="icons/appletv.png" styleName="key" width="fill" height="40" />
+                <button id="hboBtn" icon="icons/hbo.png" styleName="key" width="fill" height="40" />
+            </hbox>
 
-        <hbox id="foundBox" width="100%" hidden="true" style="spacing: 6px;">
-            <dropdown id="foundDropdown" width="100%" height="44" />
-        </hbox>
+            <label id="volumeLabel" text="" width="fill" styleName="volume" />
 
-        <label id="statusLabel" text="Scan for your TV (or type its IP), pair once, then connect" width="100%" wordWrap="true" style="color: #ffffff; background-color: #243244; padding: 8px; border-radius: 6px;" />
+            <!-- Kept last: it collapses on connect, and anything below it would jump up under the user's finger. -->
+            <vbox id="connectionBox" width="fill" styleName="connection">
+                <hbox width="fill" styleName="connection-row">
+                    <textfield id="ipField" placeholder="TV IP address" width="fill" height="44" styleName="entry" />
+                    <button id="scanBtn" text="Scan" height="44" styleName="action" />
+                    <button id="pairBtn" text="Pair" height="44" styleName="action" />
+                    <button id="connectBtn" text="Connect" height="44" styleName="action primary" />
+                </hbox>
 
-        <hbox id="pairingBox" width="100%" hidden="true" style="spacing: 6px;">
-            <textfield id="codeField" placeholder="6-char code shown on TV" width="100%" height="44" style="background-color: #ffffff; color: #000000;" />
-            <button id="codeSubmitBtn" text="Submit" height="44" style="background-color: #2d7ff9; color: #ffffff;" />
-        </hbox>
-    </vbox>
-</vbox>
+                <hbox id="foundBox" width="fill" hidden="true" styleName="connection-row">
+                    <dropdown id="foundDropdown" text="Pick a TV" width="fill" height="44" />
+                </hbox>
+
+                <!-- A label that has a width wraps at it. -->
+                <label id="statusLabel" text="Scan for your TV (or type its IP), pair once, then connect" width="fill" styleName="status" />
+
+                <hbox id="pairingBox" width="fill" hidden="true" styleName="connection-row">
+                    <textfield id="codeField" placeholder="6-char code shown on TV" width="fill" height="44" styleName="entry" />
+                    <button id="codeSubmitBtn" text="Submit" height="44" styleName="action primary" />
+                </hbox>
+            </vbox>
+        </content>
+    </scrollview>
+</box>

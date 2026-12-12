@@ -1,4 +1,4 @@
-# Google TV Remote (HaxeUI + heaps + HashLink)
+# Google TV Remote (HaxeUI 3 + heaps + HashLink)
 
 A desktop remote control for Google TV / Android TV devices. Talks the native
 Android TV Remote protocol v2 directly (no ADB, no cloud) — the same protocol
@@ -26,10 +26,8 @@ subset is tiny), matching the community-documented `.proto` files from
 ```
 build-hl.hxml            HashLink build config
 build-hl-android.hxml    Android (HL/C via heaps-android) build config
-assets/main-view.xml     HaxeUI layout (compiled in at build time)
+assets/main-view.xml     HaxeUI 3 layout and styles (compiled in at build time)
 src/Main.hx              App entry point
-src/Scale.hx             Scales the UI to the device's screen
-src/SoftKeyboard.hx      Raises the Android on-screen keyboard
 src/tv/NativeCrypto.hx   Key/cert generation in-process (no openssl)
 src/ui/MainView.hx       UI logic; polls events from the protocol threads
 src/tv/Protobuf.hx       Minimal protobuf writer/reader + varint framing
@@ -77,10 +75,19 @@ for bundling (it depends on msys DLLs); use a standalone Windows build.
 - Haxe libraries:
 
 ```
-haxelib install haxeui-core
-haxelib install haxeui-heaps
 haxelib install heaps
 haxelib install hlsdl
+haxelib git xml https://github.com/core-haxe/xml
+haxelib git promises https://github.com/core-haxe/promises
+haxelib git observable https://github.com/hoseyjoe/observable
+```
+
+- **haxeui3**, the rewrite of haxeui-core, and its Heaps backend. Neither is on
+  haxelib; point two `haxelib dev` entries into a checkout of it:
+
+```
+haxelib dev haxeui3-core  <checkout>/core/haxeui-core
+haxelib dev haxeui3-heaps <checkout>/core/backends/haxeui-heaps
 ```
 
 ## Build & run
@@ -107,29 +114,29 @@ app — so a build with no phone attached still produces
 failure at the install step. If `adb devices` says `unauthorized`, unlock the
 phone and accept the USB debugging prompt.
 
-The layout in `assets/main-view.xml` is written once against a 380x780 design
-canvas (the size the desktop window opens at, so the exe previews the phone),
-and `src/Scale.hx` multiplies it by one factor taken from the device's real
-pixel height — HaxeUI's own `autoScale` cannot do it here, because the DPI it
-reads is a HashLink stub that answers 72 on every device.
+**Size, keyboard and fonts are haxeui3's.** The layout in
+`assets/main-view.xml` is written in units, and the Heaps backend decides what
+a unit is: one pixel on the desktop, and on a phone the display's short edge
+over 360, so a phone is 360 units wide whatever its resolution. The desktop
+window opens at 360x780, so it shows the phone's layout. The backend also
+raises the soft keyboard when a text field takes the focus and moves the UI
+clear of it, and draws text in its own distance-field Roboto, which stays sharp
+under the phone's zoom. Naming the `heaps-android` library in the build is what
+turns the phone half on, so it is only in `build-hl-android.hxml`.
 
-To see a phone's proportions without a phone, pass its screen size:
+The remote sits in a scroll view. With the connection panel collapsed it is
+about 610 units tall, which fits every phone; with the panel, the found-TVs
+list and the pairing row all open it is about 810, and a shorter phone scrolls
+it. A scroll view whose content fits does not drag, so a press on a button is
+never taken for the start of a scroll.
+
+To look at a build with nobody at the screen, the backend takes a screenshot
+and exits:
 
 ```
-hl bin/GoogleTvRemote.hl --device=1080x2400
+set HAXEUI_HEAPS_SHOT=shot.png
+hl bin/GoogleTvRemote.hl
 ```
-
-The window is reshaped to that aspect (shrunk to fit the monitor) and the app
-traces the factor and the layout units it settled on — the same units the phone
-gets. On Android that trace goes to logcat, which is the quickest check that a
-device is being scaled the way it should be.
-
-**Text entry.** Android shows no keyboard unless SDL is asked for one, and
-nothing in this stack was asking — so a tap focused a field and left you with
-no way to type into it. `src/SoftKeyboard.hx` makes that request on a tap.
-Everything under it was already in place: hlsdl exports the entry point, heaps
-turns SDL's text events into `ETextInput`, and haxeui-heaps' fields consume
-them.
 
 **Never spawn a process on Android.** `sys.io.Process` does not fail there, it
 *wedges* — the child never execs, the read on its stdout never returns, and

@@ -1,10 +1,20 @@
-# Google TV Remote - HashLink + heaps + HaxeUI build
+# Google TV Remote - HashLink + heaps + HaxeUI 3 build
+#
+# haxeui3 is not on haxelib: `haxeui3-core` and `haxeui3-heaps` are `haxelib dev`
+# entries pointing into the haxeui3 checkout (its haxeui-core folder and its
+# backends/haxeui-heaps folder). xml, promises and observable are what
+# haxeui3-core itself needs; its haxelib.json does not name them yet.
 -cp src
--lib haxeui-core
--lib haxeui-heaps
+-lib haxeui3-core
+-lib haxeui3-heaps
 -lib heaps
 -lib hlsdl
+-lib xml
+-lib promises
+-lib observable
 -main Main
--D windowSize=380x780
+# One layout unit is one pixel on the desktop, and a phone is 360 units wide
+# (see the Android hxml), so this window is the phone's layout.
+-D windowSize=360x780
 -D windowTitle=GoogleTvRemote
 -hl bin/GoogleTvRemote.hl

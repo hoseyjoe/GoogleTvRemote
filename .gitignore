@@ -2,3 +2,4 @@ bin/
 certs/
 settings.json
 *.hl
+res/.tmp/

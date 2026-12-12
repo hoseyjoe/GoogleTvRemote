@@ -1,17 +1,21 @@
-import haxe.ui.HaxeUIApp;
 import haxe.ui.Toolkit;
+import haxe.ui.core.Application;
 
+/**
+ * The remote on haxeui3, on its Heaps backend.
+ *
+ * What this file used to arrange by hand is the backend's now: on a phone it
+ * zooms the scene so the window is 360 units wide, raises the soft keyboard
+ * for a focused text field and moves the UI clear of it, and draws text in its
+ * own distance-field faces, which stay sharp under that zoom.
+ */
 class Main {
 	public static function main() {
-		Toolkit.theme = "dark";
-		var app = new HaxeUIApp();
-		app.ready(function() {
-			UiFont.install();
-			// The window exists by now (heaps made it) and nothing has been
-			// built yet — both required. See Scale.
-			Scale.apply();
-			app.addComponent(new ui.MainView());
-		});
+		Toolkit.theme = "default-dark";
+		var app = new Application();
+		app.onReady = function() {
+			app.mainWindow.addComponent(new ui.MainView());
+		};
 		app.start();
 	}
 }

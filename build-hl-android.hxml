@@ -1,4 +1,4 @@
-# Google TV Remote - HashLink + heaps + HaxeUI build
+# Google TV Remote - HashLink + heaps + HaxeUI 3 build
 #
 # Wipe the C output first. Haxe writes bin/c/ without clearing it, and the
 # Android side compiles every .c it is handed, so a file from an earlier build
@@ -12,15 +12,23 @@
 
 --next
 --class-path src
---library haxeui-core
---library haxeui-heaps
+# haxeui3 is not on haxelib: these two are `haxelib dev` entries pointing into
+# the haxeui3 checkout. xml, promises and observable are what haxeui3-core
+# itself needs.
+--library haxeui3-core
+--library haxeui3-heaps
+# Android only: naming it defines heaps_android, which turns on the phone half
+# of haxeui3's Heaps backend (the scene zoomed to 360 units wide, the soft
+# keyboard, touch). Never list it in the desktop build.
 --library heaps-android
 --library heaps
 --library hlsdl
+--library xml
+--library promises
+--library observable
 -main Main
 -D resourcesPath=res
 -D hl-no-audio
--D windowSize=380x780
 -D windowTitle=GoogleTvRemote
 # REQUIRED, not an optimisation. Without it the C output emits a binding for
 # every extern in sdl.Window/sdl.Sdl, including four (sdl_win_set_icon,
